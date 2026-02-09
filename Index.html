@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apollo Finance ERP</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.4.27/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <style>
+      :root {
+        --glass-bg: rgba(255, 255, 255, 0.05);
+        --glass-border: rgba(255, 255, 255, 0.1);
+        --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      }
+
+      body {
+        background: var(--bg-gradient);
+        color: #f8fafc;
+        font-family: 'Inter', sans-serif;
+      }
+
+      .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--glass-border);
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app" class="min-h-screen">
+      <div class="flex min-h-screen">
+        <aside class="w-64 px-6 py-8 bg-slate-950/40 border-r border-white/5">
+          <div class="flex items-center gap-3 mb-10">
+            <div class="h-10 w-10 rounded-xl bg-indigo-500/80 flex items-center justify-center font-bold">AF</div>
+            <div>
+              <p class="text-lg font-semibold">Apollo Finance</p>
+              <p class="text-xs text-slate-400">ERP para GAS</p>
+            </div>
+          </div>
+          <nav class="space-y-2 text-sm">
+            <button @click="setModule('dashboard')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'dashboard' ? 'bg-white/5' : 'hover:bg-white/5'">Dashboard</button>
+            <button @click="setModule('dre')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'dre' ? 'bg-white/5' : 'hover:bg-white/5'">DRE</button>
+            <button @click="setModule('dre-mensal')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'dre-mensal' ? 'bg-white/5' : 'hover:bg-white/5'">Mensal</button>
+            <button @click="setModule('cashflow')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'cashflow' ? 'bg-white/5' : 'hover:bg-white/5'">Fluxo de Caixa</button>
+            <button @click="setModule('balance')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'balance' ? 'bg-white/5' : 'hover:bg-white/5'">Balanço Patrimonial</button>
+            <button @click="setModule('budgets')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'budgets' ? 'bg-white/5' : 'hover:bg-white/5'">Orçamentos</button>
+            <button @click="setModule('abc')" class="w-full text-left px-4 py-2 rounded-xl" :class="activeModule === 'abc' ? 'bg-white/5' : 'hover:bg-white/5'">Curva ABC</button>
+          </nav>
+          <div class="mt-10 p-4 rounded-2xl bg-white/5 text-xs text-slate-300">
+            <p class="font-semibold mb-2">Automações Ativas</p>
+            <ul class="space-y-1">
+              <li>✔️ Validação contábil</li>
+              <li>✔️ Correção de duplicidades</li>
+              <li>✔️ Normalização PT-BR</li>
+            </ul>
+          </div>
+        </aside>
+        <main class="flex-1 p-8 space-y-8">
+          <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div>
+              <p class="text-sm text-slate-400">Bem-vindo,</p>
+              <h1 class="text-3xl font-semibold">Painel Financeiro Executivo</h1>
+              <p class="text-sm text-slate-400">Sistema orquestrado pelo backend (GAS) com normalização contábil.</p>
+            </div>
+            <div class="flex gap-3">
+              <button class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20">Exportar</button>
+              <button @click="setModule('cashflow')" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600">Novo Lançamento</button>
+            </div>
+          </header>
+
+          <section v-show="activeModule === 'dashboard'" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div v-if="loading" class="glass-card animate-pulse" v-for="n in 6" :key="'skeleton-kpi-' + n">
+              <div class="h-4 w-24 bg-white/10 rounded-full mb-4"></div>
+              <div class="h-8 w-32 bg-white/10 rounded-full"></div>
+            </div>
+            <div v-else v-for="kpi in kpis" :key="kpi.label" class="glass-card">
+              <p class="text-sm text-slate-300">{{ kpi.label }}</p>
+              <p class="text-2xl font-semibold mt-2">{{ kpi.value }}</p>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'dashboard' || activeModule === 'dre' || activeModule === 'dre-mensal'" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div class="glass-card xl:col-span-2">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">DRE Mensal</h2>
+                <p class="text-xs text-slate-400">Evolução 2024</p>
+              </div>
+              <div id="dreChart" class="h-64"></div>
+            </div>
+            <div class="glass-card">
+              <h2 class="text-lg font-semibold mb-4">Fluxo de Caixa</h2>
+              <div id="cashflowChart" class="h-64"></div>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'dre'" class="glass-card">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+              <div>
+                <h2 class="text-lg font-semibold">DRE Detalhada</h2>
+                <p class="text-xs text-slate-400">Receitas e despesas discriminadas por rubrica.</p>
+              </div>
+              <div class="flex flex-wrap gap-3 text-xs">
+                <input v-model="dreFilters.startDate" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="dreFilters.endDate" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="dreFilters.category" placeholder="Categoria" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="dreFilters.description" placeholder="Descrição" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <select v-model="dreFilters.type" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none">
+                  <option>Todos</option>
+                  <option>Receita</option>
+                  <option>Despesa</option>
+                </select>
+                <button @click="applyDreFilters" class="px-4 py-2 rounded-xl bg-indigo-500">Filtrar</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="text-left text-slate-400">
+                  <tr>
+                    <th class="py-2">Data</th>
+                    <th>Descrição</th>
+                    <th>Categoria</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                  </tr>
+                </thead>
+                <tbody v-if="loading">
+                  <tr v-for="n in 3" :key="'dre-skeleton-' + n" class="animate-pulse">
+                    <td class="py-2"><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-32 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-20 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-10 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr v-for="row in dreReport.rows" :key="row.date + row.description" class="border-t border-white/5">
+                    <td class="py-2 text-slate-200">{{ row.date }}</td>
+                    <td>{{ row.description }}</td>
+                    <td>{{ row.category }}</td>
+                    <td>
+                      <span class="px-2 py-1 rounded-full text-xs" :class="row.type === 'Receita' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'">
+                        {{ row.type }}
+                      </span>
+                    </td>
+                    <td class="font-semibold">{{ row.amountFormatted }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-4 flex flex-wrap gap-4 text-sm">
+              <div class="px-4 py-2 rounded-xl bg-white/5">Receitas: <span class="font-semibold">{{ dreReport.totals.income }}</span></div>
+              <div class="px-4 py-2 rounded-xl bg-white/5">Despesas: <span class="font-semibold">{{ dreReport.totals.expense }}</span></div>
+              <div class="px-4 py-2 rounded-xl bg-white/5">Resultado: <span class="font-semibold">{{ dreReport.totals.result }}</span></div>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'cashflow'" class="glass-card">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+              <div>
+                <h2 class="text-lg font-semibold">Fluxo de Caixa Operacional</h2>
+                <p class="text-xs text-slate-400">CRUD completo para entradas e saídas.</p>
+              </div>
+              <div class="flex flex-wrap gap-3 text-xs">
+                <input v-model="cashflowFilters.startDate" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="cashflowFilters.endDate" type="date" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="cashflowFilters.category" placeholder="Categoria" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <input v-model="cashflowFilters.description" placeholder="Descrição" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+                <select v-model="cashflowFilters.type" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none">
+                  <option>Todos</option>
+                  <option>Entrada</option>
+                  <option>Saída</option>
+                </select>
+                <button @click="applyCashflowFilters" class="px-4 py-2 rounded-xl bg-indigo-500">Filtrar</button>
+                <button @click="openCashflowModal()" class="px-4 py-2 rounded-xl bg-white/10">Novo</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="text-left text-slate-400">
+                  <tr>
+                    <th class="py-2">Data</th>
+                    <th>Descrição</th>
+                    <th>Categoria</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody v-if="loading">
+                  <tr v-for="n in 3" :key="'cashflow-skeleton-' + n" class="animate-pulse">
+                    <td class="py-2"><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-32 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-20 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-10 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-12 bg-white/10 rounded-full"></div></td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr v-for="row in cashflowEntries" :key="row.id" class="border-t border-white/5">
+                    <td class="py-2 text-slate-200">{{ row.date }}</td>
+                    <td>{{ row.description }}</td>
+                    <td>{{ row.category }}</td>
+                    <td>
+                      <span class="px-2 py-1 rounded-full text-xs" :class="row.type === 'Entrada' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'">
+                        {{ row.type }}
+                      </span>
+                    </td>
+                    <td class="font-semibold">{{ row.amountFormatted }}</td>
+                    <td class="text-right">
+                      <button @click="openCashflowModal(row)" class="text-xs text-indigo-300">Editar</button>
+                      <button @click="removeCashflow(row)" class="ml-2 text-xs text-rose-300">Excluir</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'dashboard' || activeModule === 'balance'" class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div class="glass-card">
+              <h2 class="text-lg font-semibold mb-4">EBITDA Anual</h2>
+              <div id="ebitdaChart" class="h-52"></div>
+            </div>
+            <div class="glass-card">
+              <h2 class="text-lg font-semibold mb-4">Balanço Patrimonial</h2>
+              <ul class="space-y-2 text-sm">
+                <li v-for="item in balanceSheet" :key="item.name" class="flex justify-between">
+                  <span class="text-slate-300">{{ item.name }}</span>
+                  <span class="font-semibold">{{ item.value }}</span>
+                </li>
+              </ul>
+            </div>
+            <div class="glass-card">
+              <h2 class="text-lg font-semibold mb-4">Margem de Contribuição</h2>
+              <ul class="space-y-3 text-sm">
+                <li v-for="item in contributionMargin" :key="item.line" class="space-y-1">
+                  <div class="flex justify-between">
+                    <span class="text-slate-300">{{ item.line }}</span>
+                    <span class="font-semibold">{{ item.margin }}</span>
+                  </div>
+                  <p class="text-xs text-slate-400">Break-even: {{ item.breakEven }}</p>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'dashboard' || activeModule === 'budgets' || activeModule === 'abc'" class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div class="glass-card">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">Orçamentos Mensais</h2>
+                <span class="text-xs text-slate-400">Controle e variação</span>
+              </div>
+              <table class="w-full text-sm">
+                <thead class="text-left text-slate-400">
+                  <tr>
+                    <th class="py-2">Área</th>
+                    <th>Previsto</th>
+                    <th>Realizado</th>
+                    <th>Variação</th>
+                  </tr>
+                </thead>
+                <tbody v-if="loading">
+                  <tr v-for="n in 3" :key="'budget-skeleton-' + n" class="animate-pulse">
+                    <td class="py-2">
+                      <div class="h-3 w-24 bg-white/10 rounded-full"></div>
+                    </td>
+                    <td><div class="h-3 w-20 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-20 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr v-for="budget in budgets" :key="budget.area" class="border-t border-white/5">
+                    <td class="py-2 text-slate-200">{{ budget.area }}</td>
+                    <td>{{ budget.planned }}</td>
+                    <td>{{ budget.actual }}</td>
+                    <td :class="{'text-emerald-400': budget.variance.startsWith('-'), 'text-rose-400': !budget.variance.startsWith('-')}">
+                      {{ budget.variance }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="glass-card">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold">Curva ABC + Markup</h2>
+                <span class="text-xs text-slate-400">Relatório de rentabilidade</span>
+              </div>
+              <table class="w-full text-sm">
+                <thead class="text-left text-slate-400">
+                  <tr>
+                    <th class="py-2">Produto</th>
+                    <th>Receita</th>
+                    <th>Markup</th>
+                    <th>Classe</th>
+                  </tr>
+                </thead>
+                <tbody v-if="loading">
+                  <tr v-for="n in 3" :key="'abc-skeleton-' + n" class="animate-pulse">
+                    <td class="py-2"><div class="h-3 w-24 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-10 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-8 bg-white/10 rounded-full"></div></td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr v-for="row in abcCurve" :key="row.product" class="border-t border-white/5">
+                    <td class="py-2 text-slate-200">{{ row.product }}</td>
+                    <td>{{ row.revenue }}</td>
+                    <td>{{ row.markup }}</td>
+                    <td class="font-semibold text-indigo-300">{{ row.class }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section v-show="activeModule === 'dashboard'" class="glass-card">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-semibold">Lançamentos recentes</h2>
+              <span class="text-xs text-slate-400">Dados sincronizados com Sheets</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="text-left text-slate-400">
+                  <tr>
+                    <th class="py-2">Data</th>
+                    <th>Descrição</th>
+                    <th>Categoria</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                  </tr>
+                </thead>
+                <tbody v-if="loading">
+                  <tr v-for="n in 4" :key="'tx-skeleton-' + n" class="animate-pulse">
+                    <td class="py-2"><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-32 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-20 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-10 bg-white/10 rounded-full"></div></td>
+                    <td><div class="h-3 w-16 bg-white/10 rounded-full"></div></td>
+                  </tr>
+                </tbody>
+                <tbody v-else>
+                  <tr v-for="item in transactions" :key="item.id" class="border-t border-white/5">
+                    <td class="py-2 text-slate-200">{{ item.date }}</td>
+                    <td>{{ item.description }}</td>
+                    <td>{{ item.category }}</td>
+                    <td>
+                      <span class="px-2 py-1 rounded-full text-xs" :class="item.type === 'Receita' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'">
+                        {{ item.type }}
+                      </span>
+                    </td>
+                    <td class="font-semibold">{{ item.amountFormatted }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <div v-if="showCashflowModal" class="fixed inset-0 bg-black/60 flex items-center justify-center">
+        <div class="glass-card w-full max-w-lg">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-lg font-semibold">Movimento de Caixa</h2>
+            <button @click="closeCashflowModal" class="text-slate-400">✕</button>
+          </div>
+          <form @submit.prevent="submitCashflow" class="space-y-4">
+            <div>
+              <label class="text-xs text-slate-300">Data</label>
+              <input v-model="cashflowForm.date" type="date" class="w-full mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">Descrição</label>
+              <input v-model="cashflowForm.description" type="text" placeholder="Ex: Recebimento cliente" class="w-full mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="text-xs text-slate-300">Categoria</label>
+                <input v-model="cashflowForm.category" type="text" placeholder="Operações" class="w-full mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-300">Tipo</label>
+                <select v-model="cashflowForm.type" class="w-full mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none">
+                  <option>Entrada</option>
+                  <option>Saída</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs text-slate-300">Valor</label>
+              <input v-model="cashflowForm.amount" type="number" step="0.01" placeholder="0,00" class="w-full mt-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 focus:outline-none" />
+            </div>
+            <div class="flex justify-end gap-3 pt-4">
+              <button type="button" @click="closeCashflowModal" class="px-4 py-2 rounded-xl bg-white/10">Cancelar</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-500">Salvar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const { createApp } = Vue;
+
+      createApp({
+        data() {
+          return {
+            loading: true,
+            kpis: [],
+            transactions: [],
+            budgets: [],
+            abcCurve: [],
+            balanceSheet: [],
+            contributionMargin: [],
+            charts: {},
+            showCashflowModal: false,
+            activeModule: 'dashboard',
+            dreReport: { rows: [], totals: { income: 'R$ 0,00', expense: 'R$ 0,00', result: 'R$ 0,00' } },
+            dreFilters: {
+              startDate: '',
+              endDate: '',
+              type: 'Todos',
+              category: '',
+              description: ''
+            },
+            cashflowEntries: [],
+            cashflowFilters: {
+              startDate: '',
+              endDate: '',
+              type: 'Todos',
+              category: '',
+              description: ''
+            },
+            cashflowForm: {
+              id: '',
+              date: '',
+              description: '',
+              category: '',
+              type: 'Entrada',
+              amount: ''
+            },
+          };
+        },
+        mounted() {
+          this.setDefaultDates();
+          this.bootstrap();
+        },
+        methods: {
+          setDefaultDates() {
+            const today = new Date();
+            const iso = today.toISOString().split('T')[0];
+            this.cashflowForm.date = iso;
+            if (!this.dreFilters.endDate) {
+              this.dreFilters.endDate = iso;
+            }
+            if (!this.cashflowFilters.endDate) {
+              this.cashflowFilters.endDate = iso;
+            }
+          },
+          bootstrap() {
+            this.loading = true;
+            google.script.run
+              .withSuccessHandler((response) => {
+                this.kpis = response.kpis || [];
+                this.transactions = response.transactions || [];
+                this.budgets = response.budgets || [];
+                this.abcCurve = response.abcCurve || [];
+                this.balanceSheet = response.balanceSheet || [];
+                this.contributionMargin = response.contributionMargin || [];
+                this.charts = response.charts || {};
+                this.dreReport = response.dreReport || this.dreReport;
+                this.cashflowEntries = response.cashflowEntries || [];
+                this.loading = false;
+                this.$nextTick(this.renderCharts);
+              })
+              .withFailureHandler(() => {
+                this.loading = false;
+              })
+              .getBootstrapData();
+          },
+          renderCharts() {
+            if (!this.charts.dre) {
+              return;
+            }
+            const dreChart = new ApexCharts(document.querySelector('#dreChart'), {
+              chart: {
+                type: 'area',
+                toolbar: { show: false },
+                height: 240
+              },
+              colors: ['#6366f1', '#f97316'],
+              stroke: { curve: 'smooth', width: 3 },
+              dataLabels: { enabled: false },
+              series: this.charts.dre.series,
+              xaxis: { categories: this.charts.dre.categories, labels: { style: { colors: '#94a3b8' } } },
+              yaxis: { labels: { style: { colors: '#94a3b8' } } },
+              grid: { borderColor: 'rgba(255,255,255,0.05)' }
+            });
+            dreChart.render();
+
+            const cashflowChart = new ApexCharts(document.querySelector('#cashflowChart'), {
+              chart: { type: 'bar', toolbar: { show: false }, height: 240 },
+              colors: ['#22c55e'],
+              dataLabels: { enabled: false },
+              series: this.charts.cashflow.series,
+              xaxis: { categories: this.charts.cashflow.categories, labels: { style: { colors: '#94a3b8' } } },
+              yaxis: { labels: { style: { colors: '#94a3b8' } } },
+              grid: { borderColor: 'rgba(255,255,255,0.05)' }
+            });
+            cashflowChart.render();
+
+            const ebitdaChart = new ApexCharts(document.querySelector('#ebitdaChart'), {
+              chart: { type: 'line', toolbar: { show: false }, height: 200 },
+              colors: ['#38bdf8'],
+              dataLabels: { enabled: false },
+              stroke: { curve: 'smooth', width: 3 },
+              series: this.charts.ebitda.series,
+              xaxis: { categories: this.charts.ebitda.categories, labels: { style: { colors: '#94a3b8' } } },
+              yaxis: { labels: { style: { colors: '#94a3b8' } } },
+              grid: { borderColor: 'rgba(255,255,255,0.05)' }
+            });
+            ebitdaChart.render();
+          },
+          applyDreFilters() {
+            this.loading = true;
+            google.script.run
+              .withSuccessHandler((report) => {
+                this.dreReport = report;
+                this.loading = false;
+              })
+              .withFailureHandler(() => {
+                this.loading = false;
+              })
+              .getDreReport(this.dreFilters);
+          },
+          applyCashflowFilters() {
+            this.loading = true;
+            const runner = google && google.script && google.script.run ? google.script.run : null;
+            console.log('[Cashflow] applyCashflowFilters', { filters: this.cashflowFilters, runnerReady: !!runner });
+            if (!runner || typeof runner.getCashflowEntries !== 'function') {
+              console.error('[Cashflow] getCashflowEntries indisponível', runner);
+              this.loading = false;
+              return;
+            }
+            runner
+              .withSuccessHandler((entries) => {
+                console.log('[Cashflow] response', entries);
+                this.cashflowEntries = entries || [];
+                this.loading = false;
+              })
+              .withFailureHandler((error) => {
+                console.error('[Cashflow] error', error);
+                this.loading = false;
+              })
+              .getCashflowEntries(this.cashflowFilters);
+          },
+          openCashflowModal(entry) {
+            if (entry) {
+              this.cashflowForm = { ...entry, date: this.toIsoDate(entry.date) };
+            } else {
+              const today = new Date().toISOString().split('T')[0];
+              this.cashflowForm = { id: '', date: today, description: '', category: '', type: 'Entrada', amount: '' };
+            }
+            this.showCashflowModal = true;
+          },
+          closeCashflowModal() {
+            this.showCashflowModal = false;
+          },
+          submitCashflow() {
+            const payload = { ...this.cashflowForm };
+            this.loading = true;
+            const handler = payload.id ? 'updateCashflowEntry' : 'createCashflowEntry';
+            google.script.run
+              .withSuccessHandler((entry) => {
+                if (payload.id) {
+                  const index = this.cashflowEntries.findIndex((item) => item.id === entry.id);
+                  if (index >= 0) {
+                    this.cashflowEntries.splice(index, 1, entry);
+                  }
+                } else {
+                  this.cashflowEntries.unshift(entry);
+                }
+                this.loading = false;
+                this.closeCashflowModal();
+              })
+              .withFailureHandler(() => {
+                this.loading = false;
+              })[handler](payload);
+          },
+          toIsoDate(value) {
+            if (!value) {
+              return '';
+            }
+            if (value.includes('-')) {
+              return value;
+            }
+            const parts = value.split('/');
+            if (parts.length !== 3) {
+              return '';
+            }
+            return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+          },
+          removeCashflow(entry) {
+            if (!entry) {
+              return;
+            }
+            this.loading = true;
+            google.script.run
+              .withSuccessHandler((response) => {
+                if (response && response.ok) {
+                  this.cashflowEntries = this.cashflowEntries.filter((item) => item.id !== entry.id);
+                }
+                this.loading = false;
+              })
+              .withFailureHandler(() => {
+                this.loading = false;
+              })
+              .deleteCashflowEntry({ id: entry.id });
+          },
+          setModule(module) {
+            this.activeModule = module;
+            if (module === 'dre') {
+              this.applyDreFilters();
+            }
+            if (module === 'cashflow') {
+              this.applyCashflowFilters();
+            }
+          }
+        }
+      }).mount('#app');
+    </script>
+  </body>
+</html>
